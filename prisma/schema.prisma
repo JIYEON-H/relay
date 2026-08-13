@@ -11,3 +11,24 @@ generator client {
 datasource db {
   provider = "postgresql"
 }
+
+enum IntegrationProvider {
+  GOOGLE
+}
+
+enum IntegrationConnectionStatus {
+  ACTIVE
+  REAUTH_REQUIRED
+  DISCONNECTED
+}
+
+model IntegrationConnection {
+  id                String                      @id @default(cuid())
+  provider          IntegrationProvider
+  externalAccountId String?
+  refreshToken      String
+  scope             String?
+  status            IntegrationConnectionStatus @default(ACTIVE)
+  createdAt         DateTime                    @default(now())
+  updatedAt         DateTime                    @updatedAt
+}

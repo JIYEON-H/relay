@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
+import { PrismaService } from '../../prisma/prisma.service';
 
 type GoogleTokenResponse = {
   access_token: string;
@@ -20,8 +21,10 @@ type GoogleRefreshTokenResponse = {
 
 @Injectable()
 export class GoogleService {
-  constructor(private readonly configService: ConfigService) {}
-  private refreshToken: string | null = null;
+  constructor(
+    private readonly configService: ConfigService,
+    private readonly prisma: PrismaService,
+  ) {}
 
   getAuthorizationUrl() {
     const clientId = this.configService.get<string>('GOOGLE_CLIENT_ID');
@@ -70,14 +73,28 @@ export class GoogleService {
     const data = (await response.json()) as GoogleTokenResponse;
 
     if (data.refresh_token) {
-      this.refreshToken = data.refresh_token;
+      await this.prisma.integrationConnection.create({
+        data: {
+          provider: 'GOOGLE',
+          refreshToken: data.refresh_token,
+          scope: data.scope,
+        },
+      });
     }
 
     return data;
   }
 
   async refreshAccessToken(): Promise<GoogleRefreshTokenResponse> {
-    if (!this.refreshToken) {
+    const connection = await this.prisma.integrationConnection.findFirst({
+      where: {
+        provider: 'GOOGLE',
+        status: 'ACTIVE',
+      },
+      orderBy: { createdAt: 'desc' },
+    });
+
+    if (!connection?.refreshToken) {
       throw new Error('No refresh token available');
     }
 
@@ -87,7 +104,7 @@ export class GoogleService {
     const body = new URLSearchParams({
       client_id: clientId ?? '',
       client_secret: clientSecret ?? '',
-      refresh_token: this.refreshToken,
+      refresh_token: connection.refreshToken,
       grant_type: 'refresh_token',
     });
 

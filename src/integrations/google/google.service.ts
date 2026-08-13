@@ -10,9 +10,18 @@ type GoogleTokenResponse = {
   id_token?: string;
 };
 
+type GoogleRefreshTokenResponse = {
+  access_token: string;
+  expires_in: number;
+  scope: string;
+  token_type: string;
+  id_token?: string;
+};
+
 @Injectable()
 export class GoogleService {
   constructor(private readonly configService: ConfigService) {}
+  private refreshToken: string | null = null;
 
   getAuthorizationUrl() {
     const clientId = this.configService.get<string>('GOOGLE_CLIENT_ID');
@@ -59,6 +68,46 @@ export class GoogleService {
     }
 
     const data = (await response.json()) as GoogleTokenResponse;
+
+    if (data.refresh_token) {
+      this.refreshToken = data.refresh_token;
+    }
+
+    return data;
+  }
+
+  async refreshAccessToken(): Promise<GoogleRefreshTokenResponse> {
+    if (!this.refreshToken) {
+      throw new Error('No refresh token available');
+    }
+
+    const clientId = this.configService.get<string>('GOOGLE_CLIENT_ID');
+    const clientSecret = this.configService.get<string>('GOOGLE_CLIENT_SECRET');
+
+    const body = new URLSearchParams({
+      client_id: clientId ?? '',
+      client_secret: clientSecret ?? '',
+      refresh_token: this.refreshToken,
+      grant_type: 'refresh_token',
+    });
+
+    const response = await fetch('https://oauth2.googleapis.com/token', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/x-www-form-urlencoded',
+      },
+      body,
+    });
+
+    if (!response.ok) {
+      const errorBody = await response.text();
+
+      throw new Error(
+        `Failed to refresh access token: ${response.status} ${errorBody}`,
+      );
+    }
+
+    const data = (await response.json()) as GoogleRefreshTokenResponse;
     return data;
   }
 }

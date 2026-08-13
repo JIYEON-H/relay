@@ -12,7 +12,23 @@ export class GoogleController {
   }
 
   @Get('callback')
-  callback(@Query('code') code: string) {
-    return this.googleService.exchangeCodeForTokens(code);
+  async callback(@Query('code') code: string) {
+    const tokens = await this.googleService.exchangeCodeForTokens(code);
+    return {
+      connected: true,
+      expiresIn: tokens.expires_in,
+      scope: tokens.scope,
+    };
+  }
+
+  @Get('refresh')
+  async refresh() {
+    const tokens = await this.googleService.refreshAccessToken();
+
+    return {
+      refreshed: true,
+      expiresIn: tokens.expires_in,
+      scope: tokens.scope,
+    };
   }
 }

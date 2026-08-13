@@ -13,6 +13,6 @@ export class GoogleController {
 
   @Get('callback')
   callback(@Query('code') code: string) {
-    return { code };
+    return this.googleService.exchangeCodeForTokens(code);
   }
 }
